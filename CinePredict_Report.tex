@@ -1,0 +1,525 @@
+% Upload this single file to Overleaf as main.tex. Select XeLaTeX.
+% Edit the six personal details below. No separate images or bibliography needed.
+\documentclass[12pt,a4paper]{article}
+\newcommand{\student}{[Student name]}
+\newcommand{\rollnumber}{[Roll number]}
+\newcommand{\supervisor}{[Project supervisor]}
+\newcommand{\department}{Department of Computer Science and Engineering}
+\newcommand{\institution}{[Institution name]}
+\newcommand{\termname}{[Semester and academic year]}
+\newcommand{\reporttitle}{Forecasting Net Box Office Collections for Non-Hindi Indian Films Using Hybrid Similarity Analysis, Temporal Feature Engineering and Machine Learning}
+\usepackage[left=29mm,right=25mm,top=28mm,bottom=27mm,headheight=16pt]{geometry}
+\usepackage{amsmath,booktabs,tabularx,xcolor,fancyhdr,tikz,hyperref}
+\definecolor{navy}{HTML}{17344B}
+\definecolor{teal}{HTML}{106962}
+\definecolor{mist}{HTML}{ECF4F3}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal,citecolor=teal,pdftitle={\reporttitle}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7pt}
+\linespread{1.24}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.2}
+\setcounter{tocdepth}{1}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{navy}CinePredict AI}
+\fancyhead[R]{\small\sffamily\color{navy}Non-Hindi Indian cinema}
+\fancyfoot[L]{\small\sffamily\color{navy}Semester project report}
+\fancyfoot[R]{\sffamily\thepage}
+\newcommand{\topic}[1]{\clearpage\section{#1}}
+\newcommand{\partpage}[1]{\clearpage\subsection{#1}}
+\newcommand{\minihead}[1]{\par\medskip{\large\sffamily\bfseries\color{navy}#1}\par\nobreak}
+\newcommand{\insight}[1]{\par\medskip\begingroup\setlength{\fboxsep}{10pt}\colorbox{mist}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\color{navy}#1}}\endgroup\par}
+\newcommand{\source}[1]{\par{\footnotesize\itshape #1\par}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newenvironment{dataframe}[1]{\par\medskip\begingroup\small\setlength{\tabcolsep}{4pt}\tabularx{\linewidth}{@{}#1@{}}\toprule}{\bottomrule\endtabularx\endgroup\par}
+\newcommand{\film}[1]{\textit{#1}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+{\large\sffamily\bfseries\color{navy}\institution\par}
+{\normalsize\department\par}
+\vspace{19mm}
+{\sffamily\large\color{teal}SEMESTER PROJECT REPORT\par}
+\vspace{7mm}
+{\color{teal}\rule{30mm}{1.2pt}\par}
+\vspace{5mm}
+{\LARGE\bfseries\color{navy}\reporttitle\par}
+\vspace{8mm}
+{\large\itshape A study of the regional cinema component of CinePredict AI\par}
+\vfill
+{\small\sffamily\color{teal}SUBMITTED BY\par}
+{\large\bfseries\student\par}
+{Roll number \quad\rollnumber\par}
+\vspace{8mm}
+{\small\sffamily\color{teal}UNDER THE GUIDANCE OF\par}
+{\large\supervisor\par}
+\vfill
+{\sffamily\termname\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\section*{Abstract}
+A Tamil film may earn a substantial part of its theatrical revenue through releases in other languages. A forecasting system must therefore decide how to classify the film and which receipts to include. This report examines that decision in CinePredict AI, a group project that estimates lifetime net theatrical collections in India. The study focuses on non-Hindi originals.
+
+The system assigns each film one identity and uses its original language as a comparison feature. For each historical example, it reconstructs the information available seven days before release. It ranks earlier films using a weighted combination of the available attributes. The study compares two median estimators with Ridge regression, random forest and CatBoost through chronological validation.
+
+The pilot contains 60 films released between 2015 and 2025. Ten are non-Hindi originals in Telugu, Tamil, Kannada and Malayalam. Rolling validation selected the similarity-weighted median. Across all eight held-out films, its mean absolute error was INR 189.43 crore. Three non-Hindi films entered this test period. For one of them, \film{HIT: The Third Case}, a high similarity score with \film{RRR} led to an overestimate of INR 691.03 crore. Only language and release month were available for that comparison.
+
+The case studies show how incomplete information can give a single historical film excessive influence. A separate multilingual sentiment experiment examines the classification of audience reactions. The revenue study lacks dated comments linked to films, so the contribution of sentiment to forecasting remains an open question.
+
+\minihead{Keywords}
+Regional Indian cinema, India net collections, hybrid similarity, temporal feature engineering, regression, chronological validation.
+
+\clearpage
+\tableofcontents
+\vfill
+\minihead{Reading the results}
+All financial amounts are nominal Indian rupees in crore. One crore equals ten million rupees. Film titles identify original productions across their theatrical language versions. Unless a table explicitly names a regional subset, the reported model metrics describe the shared Indian film sample.
+
+\clearpage
+\pagenumbering{arabic}
+\section{Introduction}
+\subsection{Motivation and scope}
+Consider the problem of estimating collections for a Telugu film one week before release. The producer may have announced the lead actors and a national release date. The number of screens may still be changing, and the public budget figure may have no reliable source. An analyst must decide which past films offer useful evidence and how much weight to give each of them.
+
+The choice becomes more difficult when a film reaches several language markets. A Telugu production and its Hindi dub share much of the same commercial history. Counting them separately can give one production undue influence in a small dataset. Conversely, using only receipts from the original language can leave out a substantial part of the domestic run.
+
+CinePredict AI addresses these issues through a shared film catalogue and a forecasting procedure that respects the date of each observation. The regional component lets the user select the original language, enter the information known at the time and examine the films behind the estimate.
+
+\minihead{Focus of the individual report}
+My work within the group project focused on non-Hindi Indian films. I examine how the shared system represents regional releases, how it identifies comparable films across languages and how the available evidence affects individual forecasts. The regional evaluation covers the four original languages represented in the pilot. Other language options in the application are discussed as part of its design.
+
+\insight{\textbf{Central question.} How useful are earlier films for forecasting a non-Hindi release when the available historical records differ in language, commercial scale and completeness?}
+
+\partpage{Problem definition and research objectives}
+Let $d_i$ denote the Indian theatrical release date of film $i$. The pilot defines the prediction date as $t_i=d_i-7$ days. The quantity of interest, $y_i$, is the reported lifetime India net collection of the film across all its theatrical language versions. The forecast takes the form
+\[
+  \widehat y_i=f\bigl(x_i(t_i),\mathcal H(t_i)\bigr),
+\]
+where $x_i(t_i)$ contains eligible information about the target film and $\mathcal H(t_i)$ is the historical evidence available by that date.
+
+\minihead{What the forecast measures}
+The target concerns domestic theatrical receipts on a net basis. Territory, measurement basis and currency are stored with each report. India gross and worldwide gross have different definitions. Production expenditure, distribution arrangements and ancillary rights would be needed to study profitability. A high collection alone cannot establish whether a film recovered its costs.
+
+\minihead{Objectives}
+\begin{enumerate}
+\item Represent each regional film once, retaining its original language and any documented release languages.
+\item Reconstruct the information available before release, including the dates on which earlier revenue figures became public.
+\item Compare a transparent, similarity-based estimate with supervised regression models under the same chronological constraints.
+\item Examine the regional test cases individually and identify the reasons for large errors.
+\item Determine which parts of the proposed audience-sentiment analysis can be evaluated with the available evidence.
+\end{enumerate}
+The final objective involves two questions. Can the classifier interpret multilingual comments, and can those interpretations improve forecasts for future films?
+
+\topic{Proposed work}
+\subsection{A shared model for several language markets}
+A natural starting point is a separate forecasting model for each language. Such a design would allow each model to learn its own relationship between release scale, star recognition and collections. The pilot, however, contains only one Malayalam film and two films each in Tamil and Kannada. A separate model could fit those individual observations without learning a pattern that transfers to another release.
+
+The proposed alternative pools films across languages while retaining the original language in the feature set. A Telugu film can retrieve another Telugu film from the historical catalogue. Films from other industries can also contribute when they share relevant characteristics. This arrangement gives the model access to more evidence while making cross-language comparisons visible to the user.
+
+\begin{dataframe}{>{\raggedright\arraybackslash}p{.31\linewidth}Y}
+\textbf{Design question} & \textbf{Treatment in CinePredict AI}\\\midrule
+Which market identifies the film? & The original language determines the regional category and enters the similarity calculation.\\
+Which receipts form the outcome? & One all-language India net figure represents the complete domestic theatrical run.\\
+How are dubbed versions handled? & Release languages are stored on the same film record. The curator reconciles alternative titles and identifiers.\\
+What if evidence is sparse? & The system retrieves cross-language neighbours and displays missing inputs. The analyst examines the evidence supporting each match.\\
+\end{dataframe}
+\source{Table 1. Design decisions for the regional workflow.}
+
+The study tests a practical hypothesis. If film characteristics identify comparable theatrical runs, their collections should improve on a single historical median. A second experiment examines whether adding comparable-film statistics improves a learned regression model.
+
+\partpage{From a film announcement to a forecast}
+Training involves repeated comparisons across time. An individual prediction uses the saved estimator and the evidence eligible for the chosen date. These paths share one set of feature definitions.
+
+\begin{center}
+\begin{tikzpicture}[every node/.style={font=\small\sffamily,align=center},
+box/.style={draw=navy,rounded corners=3pt,fill=mist,text width=5.35cm,minimum height=1.15cm},
+flow/.style={->,thick,teal}]
+\node[box] (a) at (0,0) {Dated film records\\and collection reports};
+\node[box] (b) at (7,0) {Regional film details\\and forecast date};
+\node[box] (c) at (0,-1.85) {Historical cutoffs and\\eligible film comparisons};
+\node[box] (d) at (7,-1.85) {Target features and\\ranked earlier films};
+\node[box] (e) at (0,-3.7) {Chronological validation\\and interval calibration};
+\node[box] (f) at (7,-3.7) {Saved estimator applied\\to the new film};
+\node[box] (g) at (7,-5.55) {India net estimate, range\\and supporting evidence};
+\draw[flow] (a)--(c);\draw[flow] (c)--(e);
+\draw[flow] (b)--(d);\draw[flow] (d)--(f);
+\draw[flow] (e)--(f);\draw[flow] (f)--(g);
+\draw[flow] (a.east)--(d.west);
+\node[text width=5.1cm,text=teal] at (0,-5.55) {Both paths use the same rules for historical eligibility.};
+\end{tikzpicture}
+\end{center}
+\source{Figure 1. Model development on the left and the regional prediction workflow on the right.}
+
+\minihead{Why the feature definition matters}
+Suppose training used a final screen count while the form accepted a tentative screen estimate. The two quantities would carry different information even if both had the same label. A shared feature definition makes such differences easier to detect. The project records the configuration, software versions and corpus digest so that an experiment can be replayed.
+
+A successful response includes the estimate, a calibrated range, earlier films with reasons for their ranking and limitations detected in the submitted data. These outputs let the user investigate unusually high or low results.
+
+\topic{Work completed to date}
+\subsection{Construction of the historical pilot}
+The initial target was 500--1,000 films. The completed pilot contains 60 films for which the project assembled both a dated prerelease record and at least one India net report. The date requirement explains why a large retrospective revenue table alone could not supply all the training examples.
+
+The project joined film announcements, archived release schedules and versioned collection records. Sources include reporting on the 2024 Sankranthi releases, individual release announcements and two public dataset deposits \cite{slate,rrr,baviskar,waseer}. Each evidence row records its source and retrieval time. This makes it possible to inspect a disputed value without treating every version of it as a separate film.
+
+\begin{dataframe}{Yrr}
+\textbf{Original language} & \textbf{Films} & \textbf{Share of pilot}\\\midrule
+Hindi & 50 & 83.3\%\\
+Telugu & 5 & 8.3\%\\
+Tamil & 2 & 3.3\%\\
+Kannada & 2 & 3.3\%\\
+Malayalam & 1 & 1.7\%\\\midrule
+\textbf{Total} & \textbf{60} & \textbf{100\%}\\
+\end{dataframe}
+\source{Table 2. Counts from the curated register. Percentages are rounded independently.}
+
+The 60 films have 60 prerelease snapshots and 94 collection reports. Additional reports document earlier estimates or revisions. They increase the amount of dated evidence without increasing the number of independent outcomes.
+
+The sample favours well-publicised films that appeared in both advance calendars and later collection summaries. Smaller productions are harder to include. The distribution above describes the pilot and cannot establish national market shares.
+
+\partpage{The ten non-Hindi films in the study}
+The regional subset spans four original languages. The register below uses the most recent eligible collection available at the experiment date, 8 January 2026. An earlier simulated forecast may see a different figure for the same film.
+
+\begin{dataframe}{Ylrr}
+\textbf{Film} & \textbf{Language} & \textbf{Year} & \textbf{INR crore}\\\midrule
+\film{2.0} & Tamil & 2018 & 408.00\\
+\film{RRR} & Telugu & 2022 & 782.20\\
+\film{KGF Chapter 2} & Kannada & 2022 & 859.70\\
+\film{Vikrant Rona} & Kannada & 2022 & 80.14\\
+\film{Guntur Kaaram} & Telugu & 2024 & 127.41\\
+\film{HanuMan} & Telugu & 2024 & 201.91\\
+\film{Saindhav} & Telugu & 2024 & 15.62\\
+\film{L2: Empuraan} & Malayalam & 2025 & 106.77\\
+\film{HIT: The Third Case} & Telugu & 2025 & 80.97\\
+\film{Thug Life} & Tamil & 2025 & 48.16\\
+\end{dataframe}
+\source{Table 3. Lifetime India net across all language versions, drawn from the frozen project catalogue and dated collection reports \cite{project,baviskar,net}.}
+
+\minihead{What the register reveals}
+The three Telugu films released in January 2024 share a language and a release season, yet their collections range from INR 15.62 crore to INR 201.91 crore. That range calls into question any forecast that assigns a decisive role to those two attributes alone.
+
+The same issue arises in Kannada. The two observations differ by more than a factor of ten. A single average for Kannada films would conceal this variation. These examples motivated a closer examination of the attributes actually present when the system calculated each similarity score.
+
+\partpage{Data validation and regional film identity}
+The database separates stable film identity from information that changes over time. A film record holds the canonical identifier, title, original language and theatrical date. Each metadata snapshot describes what was known by a particular day. The collection records describe the financial measure and its reporting date.
+
+\minihead{One production, several release languages}
+The snapshot for \film{RRR} records Telugu as the original language and lists Telugu, Tamil, Malayalam, Hindi and Kannada releases. The five language entries belong to one production. Adding a separate Hindi-dub figure to the all-language India net amount would count part of the theatrical run twice.
+
+\begin{dataframe}{>{\raggedright\arraybackslash}p{.31\linewidth}Y}
+\textbf{Potential error} & \textbf{Implemented control}\\\midrule
+Repeated import & The importer recognises identical records. A conflict under the same dated key causes the transaction to roll back.\\
+Alternative titles for a dubbed film & A stable identifier groups language versions. Curators check aliases before import.\\
+Gross revenue in a net column & The importer checks the target against territory, measurement basis, currency, crore units and language scope.\\
+A report predating release & The import checks the report against the canonical theatrical date.\\
+Unknown cost or runtime & An empty field stays missing. The feature set carries indicators for incomplete inputs.\\
+\end{dataframe}
+\source{Table 4. Controls in the schema and transactional import procedure.}
+
+A validation rule can check that the supplied fields agree with each other. It cannot establish whether the source itself used the correct definition. The most important manual task is to read the underlying source carefully, particularly when an article discusses only one dubbed market.
+
+\topic{Temporal feature engineering}
+\subsection{Reconstructing a prerelease decision}
+A film can appear in a modern dataset with its release date, final budget estimate, audience rating and lifetime revenue on the same row. These facts became available at different times. Reading the entire row into a forecasting model would allow information from the theatrical run to influence a supposedly prerelease decision. This error is known as data leakage.
+
+The project uses three dates to reconstruct a forecast. The theatrical date determines when a run began. The availability date identifies when a particular piece of information became public. The retrieval timestamp records when the project acquired that evidence. A later retrieval can establish an earlier fact when a dated source preserves it.
+
+\minihead{A worked example from the Telugu catalogue}
+\begin{dataframe}{p{.27\linewidth}Y}
+\textbf{Date} & \textbf{Evidence and its use}\\\midrule
+31 January 2022 & The project records an announcement for \film{RRR}, including the March release date \cite{rrr}.\\
+18 March 2022 & The simulated forecast uses the eligible snapshot. The film's own theatrical receipts are unavailable.\\
+25 March 2022 & The Indian theatrical run begins. Release alone does not establish lifetime collections.\\
+4 October 2023 & A dated report gives INR 772 crore. This figure can enter later comparisons \cite{net}.\\
+7 January 2026 & A subsequent deposit records INR 782.20 crore. This revision becomes eligible from its reporting date \cite{baviskar}.\\
+\end{dataframe}
+\source{Table 5. Evidence dates for one film as recorded in the pilot.}
+
+When forecasting a release in April 2025, the system can use INR 772 crore for \film{RRR}. Replacing it with INR 782.20 crore would silently introduce information from January 2026. The size of the revision is secondary to the timing of the evidence.
+
+\partpage{Career histories, seasonality and missing inputs}
+For a forecast at time $t$, an earlier film $j$ may contribute only if it has already opened, has eligible metadata and has a collection report dated on or before $t$. The system uses the latest such report, denoted by $y_j(t)$. For each target film it removes the target's own identifier from the candidate pool.
+
+\minihead{Commercial track records}
+Let $C_i$ be the known lead cast of the target and $C_j$ the cast of an eligible earlier film. The cast feature is the median collection among earlier films with at least one shared actor:
+\[
+  H_{\rm cast}(i,t)=\operatorname{median}
+  \{y_j(t): j\in\mathcal H(t),\ C_i\cap C_j\ne\emptyset\}.
+\]
+A film sharing two actors still contributes one observation. The implementation also records the number of contributing films. Similar calculations use the director and production house. When no eligible match exists, the median is missing and the count is zero. This distinguishes an unknown history from a history of low collections.
+
+\minihead{The calendar as a circular variable}
+January and December lie next to one another on the release calendar. For months $m_i$ and $m_j$, the system uses the shorter distance around the year:
+\[
+ \delta=\min\{|m_i-m_j|,12-|m_i-m_j|\},\qquad
+ s_{\rm season}=1-\frac{\delta}{6}.
+\]
+A December--January pair receives $5/6$, whereas January and July receive zero. This measure captures proximity in the calendar. It cannot determine whether the films shared a festival weekend, faced competing releases or had similar screen access. Those details require separate dated evidence.
+
+\topic{Hybrid similarity analysis}
+\subsection{Combining different types of evidence}
+The system compares a film with each eligible earlier production. A shared director is a yes-or-no observation, while overlap between two casts can be partial. A hybrid score allows the system to combine these different measures on a common scale.
+
+\begin{dataframe}{lYr}
+\textbf{Attribute} & \textbf{Comparison rule} & \textbf{Weight}\\\midrule
+Plot & Cosine similarity of text vectors, clipped to $[0,1]$ & 3.0\\
+Genre & Intersection divided by union of genre sets & 2.0\\
+Original language & Exact match & 2.0\\
+Budget & Decay with absolute log-budget distance & 1.5\\
+Lead cast & Intersection divided by union of cast sets & 1.0\\
+Director & Exact match after case normalisation & 1.0\\
+Production scale & Same scale category & 1.0\\
+Franchise status & Equal known Boolean values & 0.5\\
+Release season & Circular month proximity & 0.5\\
+\end{dataframe}
+\source{Table 6. Configured comparison rules and weights from the project feature module \cite{project}.}
+
+For the set $A_{ij}$ of attributes available for both films, the combined score is
+\[
+ S(i,j)=\frac{\sum_{k\in A_{ij}}w_k s_k(i,j)}
+                  {\sum_{k\in A_{ij}}w_k}.
+\]
+The project fixes these weights in advance. They express modelling choices. A weight of 2 for original language gives it four times the influence of season when both are present. The pilot did not optimise these weights independently for each language.
+
+\insight{The denominator changes from one pair to another. A score based on two known attributes can exceed one supported by six. The number and quality of the available attributes therefore matter when interpreting a match.}
+
+\partpage{Interpreting a match between films}
+For sets of genre or cast labels, the Jaccard coefficient is
+\[
+ J(A,B)=\frac{|A\cap B|}{|A\cup B|}.
+\]
+For example, consider two illustrative genre sets, action with drama and action with thriller. They have one shared genre and three distinct genres overall, giving a similarity of $1/3$. An absent genre list is omitted from that pair's calculation. A known list with no shared genre contributes zero.
+
+\minihead{Budget and plot information}
+For non-negative budgets $b_i$ and $b_j$ in crore, the budget component is
+\[
+ s_{\rm budget}=\exp\{-|\log(1+b_i)-\log(1+b_j)|\}.
+\]
+The transformation makes relative scale important. A difference of ten crore has a larger effect when the two budgets are small. The pilot lacks verified prerelease budgets, so this component could not be assessed on those films.
+
+The plot component compares normalised vectors. The recorded pilot configuration represents text through hashed sequences of three to five characters within word boundaries. The application also supports a locally installed Sentence Transformer for semantic comparisons. These methods capture different kinds of resemblance. A pair of translated summaries may have little spelling overlap despite describing similar events. The pilot has too few dated synopses to compare those methods reliably.
+
+\minihead{Ranking the candidates}
+The procedure orders eligible films by descending score and keeps at most eight. It breaks ties using the stable film identifier. This makes the ranking reproducible. When many candidates tie, the final list can depend on an administrative identifier with no commercial meaning. The Malayalam case later in the report illustrates the effect of this design choice.
+
+\partpage{Converting neighbours into a collection estimate}
+A ranked list describes resemblance. A second step turns the earlier collections into a numerical estimate. The system calculates the median, the lower and upper quartiles, a weighted mean and a weighted median. It can also calculate a collection-to-budget ratio where verified budgets are available.
+
+Let $s_j$ be the similarity of neighbour $j$ to the target. Reorder the neighbours by increasing collection, so that $y_{(1)}\leq\cdots\leq y_{(K)}$. The associated scores follow the same order. The weighted median is the first collection at which cumulative weight reaches half the total:
+\[
+ k^*=\min\left\{k:\sum_{j=1}^{k}s_{(j)}
+       \geq \frac{1}{2}\sum_{j=1}^{K}s_{(j)}\right\},
+ \qquad \widehat y=y_{(k^*)}.
+\]
+
+\minihead{Why a median was considered}
+A very high collection can pull the arithmetic mean towards a blockbuster. A median depends on the ordering of the observations and is less sensitive to the amount by which the largest value exceeds the rest. Weighting the median gives closer films more influence on where the halfway point falls.
+
+That protection has a limit. If one highly weighted title sits near the upper end of the distribution, the halfway point can still fall on that title. In addition, the estimate can jump abruptly when a small change in the scores moves the threshold across two widely separated collections.
+
+\insight{\textbf{Practical consequence.} The selected estimator returns an observed neighbour collection whenever positive comparison weight is available. If there is no usable weighted median, it falls back to the median of the fitting cohort. This explains why different inputs can produce the same forecast.}
+
+\topic{Machine learning and evaluation design}
+\subsection{Candidate models and feature groups}
+The study compared five model families. The first two provide reference points for deciding whether fitting additional parameters improves the forecast. All candidates use the same historical eligibility rules.
+
+\begin{dataframe}{p{.28\linewidth}Y}
+\textbf{Candidate} & \textbf{Forecasting principle}\\\midrule
+Historical median & Returns the median of reported outcomes in the fitting cohort. It gives every target the same estimate.\\
+Weighted median & Uses the ranked earlier films and the cumulative similarity threshold.\\
+Ridge regression & Fits an additive model with a penalty on large coefficients. The pipeline encodes categories and scales the resulting features.\\
+Random forest & Averages predictions from 80 regression trees. A minimum leaf size of two limits very small terminal groups.\\
+CatBoost & Fits successive trees to reduce prediction error. The project uses 100 iterations, depth four and native categorical handling.\\
+\end{dataframe}
+\source{Table 7. Candidate families and the settings used in the pilot implementation.}
+
+\minihead{Why the target transformation matters}
+An error of INR 50 crore has a different relative meaning for a small production and a national blockbuster. Each learned model was fitted once to revenue on its original scale and once to $\log(1+y)$ for every feature group. The latter reduces the influence of very large values during fitting. Predictions were converted back to crore for comparison.
+
+The four groups were metadata alone, metadata with historical similarity, metadata with sentiment and all features together. Three learned families, two target scales and four groups give 24 configurations. The two median baselines bring the total to 26.
+
+\partpage{Chronological validation and reporting delays}
+A random split could place the outcome of a later release in the training set for an earlier prediction. To model the order in which decisions occur, the pilot used two expanding training windows. The experiment retained the same calendar boundaries when the catalogue grew to 60 films.
+
+\begin{dataframe}{>{\raggedright\arraybackslash}p{.31\linewidth}Y}
+\textbf{Boundary} & \textbf{Purpose}\\\midrule
+18 January 2019 & First validation window begins. Training uses earlier films with outcomes known at this boundary.\\
+15 July 2022 & Second validation window begins. The fitting history expands to include newly eligible reports.\\
+15 March 2024 & Calibration begins. Earlier eligible labels determine the final fit and validation comparison.\\
+10 January 2025 & Testing begins. Calibration errors are restricted to outcomes already reported.\\
+8 January 2026 & Experiment date. Reported test outcomes can now be compared with the reconstructed forecasts.\\
+\end{dataframe}
+\source{Table 8. Fixed boundaries apply to forecast dates, seven days before opening.}
+
+\minihead{Why the cohort counts differ}
+The model comparison used 12 validation outcomes pooled across the two windows. Earlier validation films could later enter the fitting cohort once their collections were known. The final fit contained 35 films, comprising 32 Hindi originals and one each in Tamil, Telugu and Kannada. Five additional outcomes were available for interval calibration and eight for testing.
+
+Those counts do not add up to 60 because some reports arrived too late for their assigned stage. A film released in 2024 with a first documented lifetime total in 2026 cannot supply a calibration error in January 2025. Moving that figure backwards would make the evaluation appear better informed than a real forecaster could have been.
+
+\partpage{Error measures and uncertainty}
+For $n$ films let $e_i=\widehat y_i-y_i$. A positive value indicates an overestimate. The main selection criterion was mean absolute error (MAE), which expresses the typical absolute discrepancy in crore. Root mean squared error (RMSE) gives greater influence to large misses.
+\[
+ \mathrm{MAE}=\frac{1}{n}\sum_i|e_i|,\qquad
+ \mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_i e_i^2}.
+\]
+The median absolute error gives the middle discrepancy after sorting. Weighted absolute percentage error (WAPE) divides the sum of absolute errors by total actual collections. It can exceed 100\% when the total error exceeds the observed revenue. The experiment also computes the root mean squared error of the log-transformed amounts (RMSLE).
+
+\minihead{A calibrated prediction interval}
+After model selection, the system orders the absolute errors made on a separate calibration period. For a nominal coverage level of $0.80$ and $m$ calibration films, the selected rank is
+\[
+  k=\left\lceil 0.80(m+1)\right\rceil.
+\]
+With five calibration films, this selects the fifth and largest error. The resulting radius $q$ was INR 162.165 crore. For each point forecast, the displayed interval is
+\[
+  [\,\max(0,\widehat y-q),\ \widehat y+q\,].
+\]
+
+The same radius applies to all films. The lower limit is clipped at zero because collections cannot be negative. This split-conformal procedure relies on future errors being sufficiently comparable to calibration errors. Changes in language mix and distribution scale make that assumption uncertain. Five residuals also leave the radius highly sensitive to one release.
+
+\topic{Implementation of the regional workflow}
+\subsection{Using the application}
+The regional cinema page begins with the original language. The user can search the local catalogue or enter a film manually. The form also supports Bengali, Marathi, Punjabi and other languages for which the current pilot contains no examples. Availability in the interface should therefore be distinguished from measured performance in a particular market.
+
+A manual forecast needs a title, an original language, a theatrical release date and a prediction date. Optional fields include lead actors, director, genre, budget, planned screens, release languages, synopsis and trailer address. For a retrospective exercise the user must supply only information known on the chosen date. The application cannot independently verify the historical availability of a manually typed value.
+
+\minihead{How a request is processed}
+The Next.js interface sends the validated form to a FastAPI service. The service checks that the prediction precedes release and that the saved model was available by the requested date. SQLAlchemy retrieves dated evidence from the local database. The same feature procedure used in the experiment then constructs the input and comparison list.
+
+The system displays the estimated lifetime India net amount, its interval, model version, test error and missing fields. Each comparison includes the film title, original language, year, collection, similarity score and reasons for the match. The regional explorer can separately reconstruct a historical neighbourhood seven days before a film opened.
+
+\minihead{Scenario analysis}
+The user can revise the planned budget, release date, holiday status, production scale or competition count and compare the new estimate with the first. An unchanged result can be informative. For example, a budget change cannot affect the selected similarity measure through budget matching when the earlier films lack comparable budget records. Such changes describe the behaviour of the estimator and cannot establish the causal effect of a release decision.
+
+\partpage{Multilingual audience sentiment}
+An audience comment may combine English with Tamil, Malayalam or Kannada in a single sentence. The project uses a pretrained Indic sentiment classifier with positive, neutral and negative outputs \cite{classifier}. Before classification, the pipeline checks timestamps, normalises Unicode and whitespace, removes duplicate text and excludes unusable material such as link spam. Ambiguous scripts and Romanised text may require a curator's language tag.
+
+For $N$ eligible comments, the system reports class proportions and a signed mean score. If $p_i^+$ and $p_i^-$ are the positive and negative probabilities for comment $i$, the signed mean is
+\[
+  \overline s=\frac{1}{N}\sum_{i=1}^{N}(p_i^+-p_i^-).
+\]
+An empty sample has no mean. Recording zero in such a case would make missing observations look like balanced reactions.
+
+\minihead{Independent classification exercise}
+The project sampled 40 positive and 40 negative human-labelled comments for each of three language pairs from DravidianCodeMix \cite{codemix}. The classifier could still predict neutral.
+
+\begin{dataframe}{Yrr}
+\textbf{Language pair} & \textbf{Correct / total} & \textbf{Accuracy}\\\midrule
+Kannada--English & 49 / 80 & 61.25\%\\
+Malayalam--English & 54 / 80 & 67.50\%\\
+Tamil--English & 57 / 80 & 71.25\%\\\midrule
+\textbf{Combined} & \textbf{160 / 240} & \textbf{66.67\%}\\
+\end{dataframe}
+\source{Table 9. Results from the project's saved sentiment evaluation \cite{project}.}
+
+Forty predictions were neutral. The sample contains no neutral reference examples, and possible overlap with the classifier's training material is unknown. These comments lack the film-specific timing and identifiers needed for the revenue experiment. The classification results therefore answer only the first of the two audience research questions.
+
+\topic{Experimental results}
+\subsection{Model selection and held-out performance}
+The table presents the lowest validation MAE obtained by each model family across the two validation periods. Both metrics use the same 12 validation outcomes. A lower error indicates a closer forecast.
+
+\begin{dataframe}{Yrr}
+\textbf{Model family} & \textbf{MAE} & \textbf{RMSE}\\\midrule
+Historical median & 184.57 & 299.22\\
+\textbf{Similarity-weighted median} & \textbf{182.02} & 296.39\\
+Ridge regression & 191.95 & 262.52\\
+Random forest & 188.79 & 295.99\\
+CatBoost & 183.28 & 284.09\\
+\end{dataframe}
+\source{Table 10. Best configuration per family by pooled validation MAE, in INR crore.}
+
+The weighted median improved on the global median by about INR 2.54 crore. Its advantage over CatBoost was approximately INR 1.25 crore. These differences are small relative to the scale of the errors. Ridge obtained the lowest RMSE among the rows shown, illustrating how the choice of loss affects the comparison.
+
+\minihead{Results on eight later releases}
+The selected weighted median produced a test MAE of INR 189.43 crore, RMSE of INR 304.37 crore and median absolute error of INR 77.62 crore. WAPE was 127.65\% and RMSLE was 1.285. Six of the eight observed collections fell within the nominal 80\% interval. A single additional covered film would change empirical coverage by 12.5 percentage points.
+
+\minihead{Did similarity help a learned model?}
+The controlled CatBoost comparison held the model family and target scale fixed. Metadata alone yielded test MAE of INR 142.11 crore. Adding similarity increased it to INR 153.77 crore. The corresponding sentiment variants produced the same errors because linked audience evidence was absent. These later results inform the discussion while the original validation decision remains fixed.
+
+\partpage{Regional test cases}
+Three non-Hindi films entered the held-out period. To inspect each decision, I reconstructed its prerelease features from the frozen experiment and applied the selected weighted-median rule. The reported outcomes are the latest eligible totals at the experiment date.
+
+\begin{dataframe}{Yrrr}
+\textbf{Film and original language} & \textbf{Forecast} & \textbf{Reported} & \textbf{Abs.\ error}\\\midrule
+\film{L2: Empuraan} (Malayalam) & 82.00 & 106.77 & 24.77\\
+\film{HIT: The Third Case} (Telugu) & 772.00 & 80.97 & 691.03\\
+\film{Thug Life} (Tamil) & 75.05 & 48.16 & 26.89\\
+\end{dataframe}
+\source{Table 11. Individual held-out forecasts in INR crore. Values are rounded after calculation.}
+
+\begin{center}
+\begin{tikzpicture}[x=0.012cm,y=1cm,font=\small\sffamily]
+\foreach \x in {0,200,400,600,800}{
+\draw[black!17] (\x,0)--(\x,3.55);
+\node[below] at (\x,0) {\x};}
+\foreach \y/\a/\b/\name in {3/82/106.77/Empuraan,1.85/772/80.97/HIT,0.7/75.05/48.16/Thug Life}{
+\node[anchor=east] at (-12,\y) {\name};
+\fill[navy] (0,\y) rectangle (\a,\y+0.24);
+\fill[teal!70] (0,\y-0.29) rectangle (\b,\y-0.05);}
+\fill[navy] (85,-.88) rectangle (112,-.65);
+\node[right] at (120,-.77) {Forecast};
+\fill[teal!70] (415,-.88) rectangle (442,-.65);
+\node[right] at (450,-.77) {Reported};
+\end{tikzpicture}
+\end{center}
+\source{Figure 2. Forecast and reported lifetime India net on a common scale in INR crore.}
+
+The Malayalam and Tamil observations fell within their intervals. For the Telugu film, the lower bound alone was INR 609.84 crore. The size of this miss warrants a closer look at the comparison procedure.
+
+All three target snapshots supplied an original language and release date but lacked cast, genre, budget and plot details. Each language appears only once in the test subset. The cases can illustrate failure modes, while a language-level ranking would require substantially more observations.
+
+\partpage{Why the Telugu forecast was so high}
+The simulated prediction date for \film{HIT: The Third Case} was 24 April 2025, seven days before its 1 May release. The earlier Telugu film \film{RRR} opened in March. Their release months are two months apart, giving a season score of $1-2/6=2/3$. Only language and season were known for both films. Their combined similarity was therefore
+\[
+ S=\frac{2(1)+0.5(2/3)}{2+0.5}=0.9333.
+\]
+This high score says little about whether the productions had comparable budgets, stars or theatrical reach. None of those attributes entered this pair's denominator.
+
+\begin{dataframe}{Yrrr}
+\textbf{Neighbour by collection} & \textbf{INR crore} & \textbf{Score} & \textbf{Cumulative}\\\midrule
+\film{Raabta} & 25.00 & 0.167 & 0.167\\
+\film{October} & 45.00 & 0.167 & 0.333\\
+\film{Half Girlfriend} & 60.00 & 0.200 & 0.533\\
+\film{Chandu Champion} & 60.00 & 0.167 & 0.700\\
+\film{Dil Dhadakne Do} & 75.05 & 0.167 & 0.867\\
+\film{Kabir Singh} & 278.24 & 0.167 & 1.033\\
+\textbf{RRR} & \textbf{772.00} & \textbf{0.933} & \textbf{1.967}\\
+\film{KGF Chapter 2} & 856.00 & 0.167 & 2.133\\
+\end{dataframe}
+\source{Table 12. Neighbours sorted by collection. Cumulative scores use unrounded values.}
+
+Half the total weight is approximately 1.067. Just before \film{RRR}, the cumulative score is 1.033. The next observation crosses the threshold, making INR 772 crore the forecast. The calculation explains how a difference of approximately 0.033 in cumulative weight near the threshold placed the forecast hundreds of crore above the preceding observation.
+
+\topic{Discussion and future work}
+\subsection{What the regional cases establish}
+The Tamil and Malayalam cases expose different weaknesses. For \film{Thug Life}, the nearest film was the Tamil production \film{2.0}, with a similarity of 0.833. The weighted median nevertheless fell at INR 75.05 crore because the lower-valued films collectively crossed the threshold. The closest neighbour alone does not determine the prediction.
+
+For \film{L2: Empuraan}, the catalogue contained no earlier Malayalam film. All eight selected neighbours scored 0.200. They matched the release month and differed in original language. With equal scores, the rule selected the fourth of eight ordered collections. Although the resulting error was relatively small, the model had little evidence about Malayalam cinema itself.
+
+\minihead{Priorities for the next stage}
+The first priority is to add dated records for modest releases alongside widely distributed films. Each market needs observations across several years and revenue levels. Additional fields should include announced release languages, comparable budget definitions, distribution scale and dated evidence of competition. A useful quality measure would be the proportion of forecasts with at least one earlier same-language neighbour.
+
+A second experiment should display how many attributes support each match and test whether penalising sparse comparisons improves rolling validation. A third should link trailer comments to canonical film identifiers and fixed observation dates. The sentiment comparison should use the same films, forecast horizons and chronological splits for every feature group.
+
+\minihead{Conclusion}
+The regional workflow demonstrates how to reconstruct a prerelease decision and trace a prediction back to earlier films. The weighted median narrowly led validation, while the controlled CatBoost experiment showed higher test error after adding similarity. The strongest result of the regional analysis is the explanation of the Telugu forecast error. It identifies a specific weakness in how the system handles sparse evidence and gives the next experiment a measurable objective.
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References and project materials}
+\renewcommand{\refname}{References and project materials}
+\begin{thebibliography}{9}
+\small
+\bibitem{project} CinePredict AI project group. \emph{Curated film register, metadata snapshots, dated collection reports and pilot evaluation}. Local project materials. Experiment dated 8 January 2026, model identifier \texttt{cine-verified-eac56453452d}. Regional case calculations use the frozen history and the saved feature configuration.
+\bibitem{slate} Sacnilk. \href{https://www.sacnilk.com/news/List_of_Telugu_and_Tamil_Films_Releasing_On_SankranthiPongal_2024_Festival}{\emph{List of Telugu and Tamil Films Releasing on Sankranthi/Pongal 2024 Festival}}. Prerelease slate recorded on 23 December 2023.
+\bibitem{rrr} Telugu Cinema. \href{https://telugucinema.com/news/rrr-announces-a-new-release-date-march-25}{\emph{RRR announces a new release date: March 25}}. Release announcement recorded on 31 January 2022.
+\bibitem{baviskar} S. Baviskar. \href{https://www.kaggle.com/datasets/saishbaviskar/indian-box-office-revenue-prediction2017-25/versions/1}{\emph{Indian Box Office Revenue Prediction, 2017--25}}. Kaggle, version 1. Source of dated India net observations in the curated bundle.
+\bibitem{waseer} B. Waseer. \href{https://www.kaggle.com/datasets/bilalwaseer/top-1000-bollywood-movies-and-their-box-office/versions/2}{\emph{Top 1000 Bollywood Movies and Their Box Office}}. Kaggle, version 2. Earlier observations for eligible Hindi-only comparisons.
+\bibitem{net} Koimoi. \href{https://www.koimoi.com/box-office/jawan-box-office-shah-rukh-khans-mass-entertainer-is-the-4th-highest-net-grosser-of-all-time-in-india-stands-below-rrrs-772-crores/}{All-India net collection comparison covering \film{RRR}, \film{KGF Chapter 2} and \film{2.0}}. Historical report recorded on 4 October 2023.
+\bibitem{classifier} CobuildX AI. \href{https://huggingface.co/CobuildX-AI/cbx-indic-sentiment-classifier-36M}{\emph{CBX Indic Sentiment Classifier, 36M}}. Model card and classifier weights. The sentiment evaluation records the full model revision.
+\bibitem{codemix} DravidianCodeMix. \href{https://doi.org/10.5281/zenodo.4750858}{\emph{DravidianCodeMix 2020}}, Zenodo, record 4750858. Tamil, Kannada and Malayalam test partitions.
+\end{thebibliography}
+\source{Reproducibility note. The project stores the revenue experiment in \texttt{docs/pilot-evaluation.json}, its date boundaries in \texttt{data/pilot-splits.json} and the independent classification results in \texttt{docs/sentiment-evaluation.json}. Individual source links accompany each observation in the curated CSV files.}
+\end{document}

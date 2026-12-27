@@ -1,0 +1,134 @@
+{
+  "model": "CobuildX-AI/cbx-indic-sentiment-classifier-36M@6576d8646ad0859c29430bda16dfbd6648312764",
+  "source": "DravidianCodeMix 2020 test splits, DOI 10.5281/zenodo.4750858",
+  "excluded_before_sampling": {
+    "other_source_label": 2540,
+    "duplicate_or_empty": 13
+  },
+  "overall": {
+    "sample_size": 240,
+    "accuracy": 0.6666666666666666,
+    "macro_f1_supported_classes": 0.7262939958592133,
+    "class_support": {
+      "negative": 120,
+      "neutral": 0,
+      "positive": 120
+    },
+    "per_class_f1": {
+      "negative": 0.7047619047619048,
+      "positive": 0.7478260869565218
+    },
+    "confusion_actual_to_predicted": {
+      "negative": {
+        "negative": 74,
+        "neutral": 22,
+        "positive": 24
+      },
+      "neutral": {
+        "negative": 0,
+        "neutral": 0,
+        "positive": 0
+      },
+      "positive": {
+        "negative": 16,
+        "neutral": 18,
+        "positive": 86
+      }
+    }
+  },
+  "by_language": {
+    "kn-en": {
+      "sample_size": 80,
+      "accuracy": 0.6125,
+      "macro_f1_supported_classes": 0.6917613636363636,
+      "class_support": {
+        "negative": 40,
+        "neutral": 0,
+        "positive": 40
+      },
+      "per_class_f1": {
+        "negative": 0.65625,
+        "positive": 0.7272727272727273
+      },
+      "confusion_actual_to_predicted": {
+        "negative": {
+          "negative": 21,
+          "neutral": 10,
+          "positive": 9
+        },
+        "neutral": {
+          "negative": 0,
+          "neutral": 0,
+          "positive": 0
+        },
+        "positive": {
+          "negative": 3,
+          "neutral": 9,
+          "positive": 28
+        }
+      }
+    },
+    "ml-en": {
+      "sample_size": 80,
+      "accuracy": 0.675,
+      "macro_f1_supported_classes": 0.7248648648648648,
+      "class_support": {
+        "negative": 40,
+        "neutral": 0,
+        "positive": 40
+      },
+      "per_class_f1": {
+        "negative": 0.7297297297297297,
+        "positive": 0.72
+      },
+      "confusion_actual_to_predicted": {
+        "negative": {
+          "negative": 27,
+          "neutral": 5,
+          "positive": 8
+        },
+        "neutral": {
+          "negative": 0,
+          "neutral": 0,
+          "positive": 0
+        },
+        "positive": {
+          "negative": 7,
+          "neutral": 6,
+          "positive": 27
+        }
+      }
+    },
+    "ta-en": {
+      "sample_size": 80,
+      "accuracy": 0.7125,
+      "macro_f1_supported_classes": 0.7585470085470085,
+      "class_support": {
+        "negative": 40,
+        "neutral": 0,
+        "positive": 40
+      },
+      "per_class_f1": {
+        "negative": 0.7222222222222222,
+        "positive": 0.7948717948717948
+      },
+      "confusion_actual_to_predicted": {
+        "negative": {
+          "negative": 26,
+          "neutral": 7,
+          "positive": 7
+        },
+        "neutral": {
+          "negative": 0,
+          "neutral": 0,
+          "positive": 0
+        },
+        "positive": {
+          "negative": 6,
+          "neutral": 3,
+          "positive": 31
+        }
+      }
+    }
+  }
+}
